@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f7f9">
+<title>Quiet Room</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600&family=Josefin+Sans:wght@300;400;600&display=swap">
+<style>
+
+/* Layout: one centered column. Home = title, search card, course list. Course = stage card with lesson controls, then tabs for lessons, notes, tasks. */
+:root{
+  --bg:#f6f7f9; --ink:#1c1d21; --muted:#666a76; --line:#d8dbe3; --soft:#eceffa; --accent:#5a5ad4; --card:#ffffff; --onaccent:#ffffff;
+  --display:'Bitter',Georgia,serif; --body:'Josefin Sans',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121317; --ink:#ecedf1; --muted:#9a9eab; --line:#2b2d35; --soft:#1c1e2b; --accent:#9393f2; --card:#191b21; --onaccent:#121317; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121317; --ink:#ecedf1; --muted:#9a9eab; --line:#2b2d35; --soft:#1c1e2b; --accent:#9393f2; --card:#191b21; --onaccent:#121317; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5;
+  padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:640px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:clamp(2.6rem,11vw,4rem);text-align:center;font-weight:500}
+h1 .caret{display:inline-block;width:3px;height:.8em;background:var(--accent);margin-left:6px;vertical-align:-.05em;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){h1 .caret{animation:none}}
+.tag{text-align:center;color:var(--muted);letter-spacing:.06em;max-width:34em;margin:20px auto 32px;font-weight:300}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px}
+.search{display:flex;align-items:center;gap:10px;padding:6px 12px}
+.search input{flex:1;min-width:0;border:0;background:transparent;font-size:1.05rem;padding:10px 0;letter-spacing:.04em}
+.search input:focus-visible{outline:none}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:999px;background:var(--ink);color:var(--bg);
+  padding:14px 18px;font-weight:600;letter-spacing:.06em;cursor:pointer;text-decoration:none}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.small{width:auto;padding:8px 16px;font-size:.9rem}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+.sect{margin-top:36px}
+.sect h2{font-size:1.2rem;margin-bottom:12px}
+.course{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:10px;cursor:pointer;text-decoration:none;color:inherit}
+.course:hover{border-color:var(--accent)}
+.course b{font-family:var(--display);font-weight:600;font-size:1.05rem}
+.meta{color:var(--muted);font-size:.9rem;letter-spacing:.04em}
+.bar{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.note{color:var(--muted);font-size:.9rem;margin-top:24px;text-align:center}
+.back{background:none;border:0;color:var(--muted);cursor:pointer;padding:4px 0;letter-spacing:.06em}
+.stage{margin-top:14px;padding:20px}
+.stage h2{font-size:1.5rem;margin:4px 0 14px}
+.tabs{display:flex;gap:6px;margin:24px 0 14px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;cursor:pointer;color:var(--muted);letter-spacing:.06em;font-weight:600}
+.tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--accent)}
+ul{list-style:none;margin:0;padding:0}
+.lesson{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.lesson:last-child{border:0}
+.lesson label{display:flex;gap:12px;align-items:center;flex:1;min-width:0;cursor:pointer}
+.lesson .t{min-width:0;overflow-wrap:anywhere}
+.lesson.now .t{color:var(--accent);font-weight:600}
+.lesson.done .t{color:var(--muted);text-decoration:line-through}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.lesson button{background:none;border:0;color:var(--accent);cursor:pointer;padding:6px;font-weight:600}
+.field{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:11px 14px;letter-spacing:.03em}
+.addrow{display:flex;gap:8px;margin-bottom:14px}
+.addrow .time{width:84px;flex:none}
+.addrow .field{min-width:0}
+.chip{display:inline-block;background:var(--soft);color:var(--accent);border-radius:99px;padding:2px 10px;font-size:.85rem;font-weight:600;text-decoration:none;font-variant-numeric:tabular-nums}
+.nl{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.nl:last-child{border:0}
+.x{background:none;border:0;color:var(--muted);cursor:pointer;float:right;padding:0 4px}
+textarea.field{min-height:130px;resize:vertical;margin:8px 0 12px}
+label.l{display:block;color:var(--muted);font-size:.9rem;letter-spacing:.05em;margin-top:12px}
+.empty{color:var(--muted);padding:14px 0}
+.danger{margin-top:28px;text-align:center}
+.mini{font-size:1.7rem;margin-bottom:14px}
+.nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 28px}
+.nav a{padding:8px 18px;border-radius:99px;border:1px solid var(--line);color:var(--muted);text-decoration:none;letter-spacing:.06em;font-weight:600}
+.nav a[aria-current="page"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px}
+.chips button{flex:none;border:1px solid var(--line);background:transparent;border-radius:99px;padding:8px 16px;cursor:pointer;color:var(--muted);font-weight:600;letter-spacing:.04em}
+.chips button[aria-selected="true"]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+.lnk{color:var(--accent)}
+.eyebrow{color:var(--accent);letter-spacing:.2em;text-transform:uppercase;font-size:.85rem;font-weight:600}
+.big{font-size:1.7rem;font-weight:500;margin:8px 0 14px}
+.clist{border-top:1px solid var(--line)}
+.crow{display:flex;gap:14px;align-items:flex-start;padding:16px 8px;border-radius:16px;margin-top:2px}
+.crow.now{background:var(--soft)}
+.num{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums}
+.num.on{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.ctext{display:flex;flex-direction:column;gap:2px;min-width:0;color:inherit;text-decoration:none;flex:1}
+.ct{font-size:1.05rem;letter-spacing:.02em;overflow-wrap:anywhere}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:12px;align-items:start}
+.rail{display:flex;flex-direction:column;gap:8px;padding-top:6px}
+.rail button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:transparent;color:var(--muted);border-radius:18px;padding:14px 4px;cursor:pointer;font-size:.85rem;letter-spacing:.03em}
+.rail button[aria-selected="true"]{background:var(--soft);color:var(--accent)}
+.ncard{padding:14px}
+.trow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.tin{border:0;width:84px;text-align:center;font-size:1rem;padding:6px 10px}
+.ncard textarea.field{min-height:110px;margin:0 0 12px;background:transparent;border:0;padding:4px}
+.btn.acc{background:var(--accent);color:var(--onaccent)}
+.sub{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px}
+.dash{border:1px dashed var(--line);border-radius:16px;padding:22px 16px;text-align:center;color:var(--muted)}
+.tpane{min-width:0}
+
+
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+.vid{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+button.chip{border:0;cursor:pointer;font-family:inherit}
+.tbtn{background:none;border:0;color:var(--accent);cursor:pointer;padding:6px 0;font-weight:600;letter-spacing:.04em}
+details.addpl{margin-top:18px;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+details.addpl summary{cursor:pointer;color:var(--muted);letter-spacing:.04em}
+.err{color:#c0392b;font-size:.9rem;margin-top:6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .err{color:#ff8a7a}}
+.bk{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:28px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const KEY = 'quiet-room-p2-v1';
+const $ = id => document.getElementById(id);
+const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+const watchUrl = id => 'https://www.youtube.com/watch?v=' + id;
+const uid = () => 'c-' + Date.now().toString(36) + Math.floor(Math.random() * 99).toString(36);
+const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const ID = /^[\w-]{11}$/;
+
+function ytId(url) {
+  try {
+    const u = new URL(url.trim());
+    const h = u.hostname.replace(/^www\.|^m\./, '');
+    let id = null;
+    if (h === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+    else if (h.endsWith('youtube.com')) {
+      if (u.pathname === '/watch') id = u.searchParams.get('v');
+      else { const m = u.pathname.match(/^\/(embed|shorts|live)\/([\w-]{11})/); if (m) id = m[2]; }
+    }
+    return id && ID.test(id) ? id : null;
+  } catch (e) { return null; }
+}
+function plId(url) {
+  try { const u = new URL(url.trim()); if (!/youtube\.com$|youtu\.be$/.test(u.hostname.replace(/^www\.|^m\./, ''))) return null;
+    const l = u.searchParams.get('list'); return l && !/^RD|^UL/.test(l) ? l : null; } catch (e) { return null; }
+}
+function secs(t) { const p = String(t).trim().split(':').map(Number); return !p.length || p.some(isNaN) ? 0 : p.reduce((a, n) => a * 60 + n, 0); }
+function fmt(s) { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60, z = n => String(n).padStart(2, '0'); return h ? h + ':' + z(m) + ':' + z(r) : m + ':' + z(r); }
+
+function seed() {
+  const mk = (title, names) => ({ id: uid() + title.length, title, example: true, current: 0, notes: [], tasks: [],
+    lessons: names.map((n, i) => ({ id: 'l' + i, title: n, url: yt(title + ' ' + n), vid: null, done: false })) });
+  return { courses: [
+    mk('Statistics basics', ['Mean, median and mode', 'Spread and standard deviation', 'Probability rules', 'The normal distribution', 'Sampling and confidence intervals', 'Hypothesis testing']),
+    mk('Web fundamentals', ['How the web works', 'HTML structure', 'CSS layout with flexbox', 'JavaScript basics', 'Fetching data from an API'])
+  ] };
+}
+function load() { try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch (e) {} return seed(); }
+let state = load();
+state.history = state.history || [];
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function logHistory(c) {
+  state.history = state.history.filter(h => h.id !== c.id);
+  state.history.unshift({ id: c.id, title: c.title, at: Date.now() });
+  state.history = state.history.slice(0, 60);
+  save();
+}
+const nav = on => `<nav class="nav" aria-label="Sections">${[['courses', '', 'Courses'], ['history', 'history', 'History'], ['discover', 'discover', 'Discover']]
+  .map(([k, h, l]) => `<a href="#${h}" ${on === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+
+/* Study plans. Lesson names are outlines; every lesson links to a YouTube search. */
+const TRACKS = [
+  { id: 'gate', name: 'GATE Biotechnology', blurb: 'Follows the sections of the GATE BT paper: engineering maths, the biology core, recombinant DNA, bioprocess and bioinformatics.', items: [
+    { id: 't-gate-math', ctx: 'GATE biotechnology', title: 'Engineering mathematics', lessons: ['Linear algebra', 'Calculus', 'Differential equations', 'Probability and statistics', 'Numerical methods'] },
+    { id: 't-gate-genetics', ctx: 'GATE biotechnology', title: 'Genetics and general biology', lessons: ['Mendelian genetics', 'Linkage and gene mapping', 'Population genetics', 'Extrachromosomal inheritance', 'Mutations and repair', 'Microbial genetics'] },
+    { id: 't-gate-cellbio', ctx: 'GATE biotechnology', title: 'Cell biology and biochemistry', lessons: ['Cell structure and organelles', 'Membrane transport', 'Cell cycle and division', 'Cell signalling', 'Enzyme kinetics', 'Glycolysis and TCA cycle', 'Oxidative phosphorylation', 'Biomolecules'] },
+    { id: 't-gate-molbio', ctx: 'GATE biotechnology', title: 'Molecular biology and rDNA technology', lessons: ['DNA replication', 'Transcription', 'Translation', 'Regulation of gene expression', 'Restriction enzymes and vectors', 'Cloning strategies', 'PCR and DNA sequencing', 'Expression systems'] },
+    { id: 't-gate-immuno', ctx: 'GATE biotechnology', title: 'Immunology and microbiology', lessons: ['Innate and adaptive immunity', 'Antibodies and antigens', 'MHC and antigen presentation', 'Vaccines', 'Bacterial growth', 'Viruses'] },
+    { id: 't-gate-bioprocess', ctx: 'GATE biotechnology', title: 'Bioprocess engineering', lessons: ['Mass and energy balances', 'Fluid flow and mixing', 'Microbial growth kinetics', 'Bioreactor design', 'Heat transfer', 'Downstream processing'] },
+    { id: 't-gate-plantanimal', ctx: 'GATE biotechnology', title: 'Plant and animal biotechnology', lessons: ['Plant tissue culture', 'Transgenic plants', 'Animal cell culture', 'Transgenic animals', 'Stem cells'] },
+    { id: 't-gate-bioinf', ctx: 'GATE biotechnology', title: 'Bioinformatics for the exam', lessons: ['Biological databases', 'Sequence alignment', 'BLAST', 'Phylogenetic trees', 'Protein structure prediction'] }
+  ] },
+  { id: 'bsc', name: 'BSc Biotechnology', blurb: 'Core first and second year subjects, plus the lab techniques every practical exam asks about.', items: [
+    { id: 't-bsc-cell', ctx: 'BSc biotechnology', title: 'Cell biology', lessons: ['Prokaryotic and eukaryotic cells', 'Membrane structure', 'Cytoskeleton', 'Mitosis and meiosis', 'Cell communication'] },
+    { id: 't-bsc-biochem', ctx: 'BSc biotechnology', title: 'Biochemistry', lessons: ['Carbohydrates', 'Lipids', 'Amino acids and proteins', 'Nucleic acids', 'Enzymes', 'Metabolic pathways'] },
+    { id: 't-bsc-micro', ctx: 'BSc biotechnology', title: 'Microbiology', lessons: ['Bacterial structure', 'Culture media and sterilisation', 'Microbial growth', 'Virology basics', 'Industrial microbiology'] },
+    { id: 't-bsc-genmol', ctx: 'BSc biotechnology', title: 'Genetics and molecular biology', lessons: ['Mendel and inheritance', 'DNA structure', 'Replication, transcription, translation', 'Gene regulation', 'Genetic engineering basics'] },
+    { id: 't-bsc-lab', ctx: 'BSc biotechnology', title: 'Lab techniques', lessons: ['Centrifugation', 'Spectrophotometry', 'Chromatography', 'Gel electrophoresis', 'Microscopy', 'PCR in the lab'] },
+    { id: 't-bsc-stat', ctx: 'BSc biotechnology', title: 'Biostatistics', lessons: ['Descriptive statistics', 'Probability distributions', 'Tests of significance', 'Correlation and regression', 'ANOVA'] }
+  ] },
+  { id: 'code', name: 'Coding for biotech', blurb: 'The programming and data skills used in bioinformatics, from Python and Linux to sequencing data analysis.', items: [
+    { id: 't-code-lectures', ctx: 'bioinformatics lecture', title: 'Bioinformatics lectures (first 6 of 32)', lessons: ['Lecture 1: Introduction to bioinformatics and the course', 'Lecture 2: Further introduction', 'Lecture 3: Defining sequence similarity', 'Lecture 4: Extending the model of sequence similarity', 'Lecture 5: Computing sequence similarity', 'Lecture 6: Computing similarity using an alignment graph'] },
+    { id: 't-code-python', ctx: 'Python for biologists', title: 'Python for biologists', lessons: ['Variables and data types', 'Loops and functions', 'Reading files and FASTA', 'pandas basics', 'Plotting with matplotlib'] },
+    { id: 't-code-biopython', ctx: 'Biopython', title: 'Biopython and sequence analysis', lessons: ['Working with sequences', 'Parsing FASTA and GenBank', 'Transcription and translation', 'Running BLAST', 'Pairwise alignment'] },
+    { id: 't-code-r', ctx: 'R for biology', title: 'R for biological data', lessons: ['R basics', 'Data frames and tidyverse', 'ggplot2', 'Statistical tests', 'Bioconductor intro'] },
+    { id: 't-code-linux', ctx: 'Linux for bioinformatics', title: 'Linux command line', lessons: ['Navigating files', 'Permissions', 'grep, awk and sed', 'Pipes and redirects', 'Shell scripts'] },
+    { id: 't-code-ngs', ctx: 'bioinformatics', title: 'Sequencing data workflow', lessons: ['NGS basics', 'FASTQ and quality control', 'Read alignment', 'Variant calling', 'RNA-seq introduction'] },
+    { id: 't-code-ml', ctx: 'biology', title: 'Statistics and machine learning', lessons: ['Descriptive statistics', 'Hypothesis testing', 'Regression', 'Classification', 'Machine learning for omics data'] },
+    { id: 't-code-sql', ctx: 'biological data', title: 'SQL and databases', lessons: ['Tables and queries', 'Joins', 'Aggregation', 'Using biological databases'] }
+  ] },
+  { id: 'career', name: 'Career paths', blurb: 'Rough roadmaps for common routes after a biotechnology degree. Use them as a checklist of what to learn.', items: [
+    { id: 't-car-bioinf', ctx: 'bioinformatics career', title: 'Becoming a bioinformatics analyst', lessons: ['Learn Python', 'Learn Linux and the command line', 'Learn statistics', 'Pick a domain: genomics or proteomics', 'Build two small projects', 'Learn a workflow tool'] },
+    { id: 't-car-research', ctx: 'biotechnology', title: 'Research route: GATE, MSc and PhD', lessons: ['GATE exam strategy', 'Choosing an MSc programme', 'Research methods', 'Writing a research proposal', 'Reading scientific papers'] },
+    { id: 't-car-industry', ctx: 'biotechnology', title: 'Industry route: biopharma and quality', lessons: ['Biopharma industry overview', 'QA and QC basics', 'Regulatory affairs introduction', 'Good manufacturing practice', 'Bioprocess operations'] }
+  ] }
+];
+let dtrack = 'gate';
+
+let tab = 'notes', confirmDel = false, query = '';
+const app = $('app');
+const find = id => state.courses.find(c => c.id === id);
+const pct = c => c.lessons.length ? Math.round(100 * c.lessons.filter(l => l.done).length / c.lessons.length) : 0;
+const doneCount = c => c.lessons.filter(l => l.done).length;
+const viewTxt = l => l.done ? '100% viewed' : (l.dur ? Math.min(99, Math.round(100 * (l.max || 0) / l.dur)) : 0) + '% viewed';
+
+/* ---------- YouTube player ---------- */
+let apiP = null, player = null, playerReady = false, tick = null, curCourse = null, showLink = false, saveN = 0;
+function loadAPI() {
+  if (apiP) return apiP;
+  apiP = new Promise(res => {
+    if (window.YT && YT.Player) return res();
+    window.onYouTubeIframeAPIReady = () => res();
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => res();
+    document.head.appendChild(s);
+  });
+  return apiP;
+}
+const hasYT = () => !!(window.YT && YT.Player);
+function destroyPlayer() {
+  clearInterval(tick); tick = null;
+  try { if (player) player.destroy(); } catch (e) {}
+  player = null; playerReady = false; curCourse = null;
+}
+const curLesson = () => curCourse && curCourse.lessons[curCourse.current];
+function liveTime() { try { if (player && playerReady) return Math.floor(player.getCurrentTime() || 0); } catch (e) {} return 0; }
+
+function syncVideo(c, play) {
+  const cur = c.lessons[c.current];
+  $('vidbox').hidden = !cur || !cur.vid;
+  if (!cur || !cur.vid) { try { if (player && playerReady) player.pauseVideo(); } catch (e) {} return; }
+  loadAPI().then(() => {
+    if (curCourse !== c) return;
+    if (!hasYT()) { $('vfail').innerHTML = '<p class="meta">The YouTube player could not load. Check your connection, or open the video on YouTube.</p>'; return; }
+    $('vfail').innerHTML = '';
+    const start = Math.floor(cur.pos || 0);
+    if (player && playerReady) {
+      const o = { videoId: cur.vid, startSeconds: start };
+      play ? player.loadVideoById(o) : player.cueVideoById(o);
+      return;
+    }
+    if (player) return;
+    player = new YT.Player('yt', {
+      videoId: cur.vid, width: '100%', height: '100%',
+      playerVars: { rel: 0, playsinline: 1, modestbranding: 1, start },
+      events: {
+        onReady: () => {
+          playerReady = true;
+          const l = curLesson();
+          if (l && l.vid && l.vid !== cur.vid) player.cueVideoById({ videoId: l.vid, startSeconds: Math.floor(l.pos || 0) });
+        },
+        onStateChange: onState
+      }
+    });
+  });
+}
+function typing() { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); }
+function onState(e) {
+  const l = curLesson(); if (!l || !curCourse) return;
+  if (e.data === 1 || e.data === 5) {
+    try {
+      const d = player.getVideoData();
+      if (d && d.title && /^(Lesson|Video) \d+$/.test(l.title) && d.video_id === l.vid) { l.title = d.title; save(); if (!typing()) refresh(curCourse); }
+    } catch (x) {}
+  }
+  if (e.data === 0) {
+    l.done = true; l.max = l.dur || l.max; l.pos = 0; save();
+    if (curCourse.current < curCourse.lessons.length - 1) { curCourse.current++; refresh(curCourse); syncVideo(curCourse, false); }
+    else refresh(curCourse);
+  }
+}
+function onTick() {
+  if (!player || !playerReady || !curCourse) return;
+  const l = curLesson(); if (!l) return;
+  try {
+    const d = player.getVideoData();
+    if (!d || d.video_id !== l.vid) return;
+    const t = Math.floor(player.getCurrentTime() || 0);
+    const a = $('nl'), b = $('nt');
+    if (a) a.textContent = fmt(t);
+    if (b) b.textContent = fmt(t);
+    if (player.getPlayerState() === 1) {
+      l.pos = t; l.max = Math.max(l.max || 0, t); l.dur = Math.floor(player.getDuration() || l.dur || 0);
+      if (++saveN % 5 === 0) {
+        save();
+        const el = document.querySelector('[data-view="' + curCourse.current + '"]');
+        if (el) el.textContent = viewTxt(l);
+      }
+    }
+  } catch (e) {}
+}
+
+/* ---------- playlists ---------- */
+function fetchPlaylist(listId) {
+  return loadAPI().then(() => new Promise((resolve, reject) => {
+    if (!hasYT()) return reject(new Error('player'));
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-9999px;top:0;width:200px;height:120px';
+    const inner = document.createElement('div');
+    host.appendChild(inner); document.body.appendChild(host);
+    let tries = 0, p;
+    const finish = (ids, err) => { try { p.destroy(); } catch (e) {} host.remove(); err ? reject(err) : resolve(ids); };
+    p = new YT.Player(inner, { width: 200, height: 120, playerVars: { listType: 'playlist', list: listId }, events: {
+      onReady: () => {
+        const poll = () => {
+          let ids = null; try { ids = p.getPlaylist(); } catch (e) {}
+          if (ids && ids.length) return finish(ids);
+          if (++tries > 24) return finish(null, new Error('empty'));
+          setTimeout(poll, 500);
+        };
+        poll();
+      },
+      onError: () => finish(null, new Error('error'))
+    } });
+  }));
+}
+async function fillTitles(c, lessons) {
+  let i = 0;
+  const worker = async () => {
+    while (i < lessons.length) {
+      const l = lessons[i++];
+      try {
+        const r = await fetch('https://www.youtube.com/oembed?url=' + encodeURIComponent(watchUrl(l.vid)) + '&format=json');
+        if (r.ok) { const j = await r.json(); if (j.title) l.title = j.title; }
+      } catch (e) {}
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  save();
+  if (curCourse === c && !typing()) refresh(c);
+}
+function lessonsFromIds(ids, start) {
+  return ids.map((id, i) => ({ id: 'l' + (start + i) + '-' + id, title: 'Video ' + (start + i + 1), vid: id, url: watchUrl(id), done: false }));
+}
+
+/* ---------- views ---------- */
+function route() {
+  destroyPlayer();
+  const id = location.hash.slice(1);
+  const c = id && find(id);
+  confirmDel = false; showLink = false;
+  if (id === 'history') renderHistory();
+  else if (id === 'discover') renderDiscover();
+  else if (c) { logHistory(c); openCourse(c); }
+  else renderHome();
+  window.scrollTo(0, 0);
+}
+
+function renderHome() {
+  const q = query.trim().toLowerCase();
+  const list = state.courses.filter(c => !q || c.title.toLowerCase().includes(q));
+  app.innerHTML = `
+    <h1>Quiet Room<span class="caret" aria-hidden="true"></span></h1>
+    <p class="tag">Turn playlists into courses. Keep your lessons, notes and progress in one calm place, without feeds or recommendations.</p>
+    ${nav('courses')}
+    <form class="card" id="sform">
+      <div class="search">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex:none" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="q" type="search" placeholder="Search your courses or name a new one" value="${esc(query)}" autocomplete="off">
+      </div>
+      <button class="btn" type="submit">${list.length || !q ? 'Search' : 'Create “' + esc(query.trim()) + '”'} →</button>
+    </form>
+    <div class="sect">
+      <h2>${q ? 'Matching courses' : 'Your courses'}</h2>
+      ${list.map(c => `
+        <a class="course" href="#${c.id}">
+          <b>${esc(c.title)}</b>${c.example ? ' <span class="chip">example</span>' : ''}
+          <div class="meta">${doneCount(c)} of ${c.lessons.length} lessons · ${pct(c)}%</div>
+          <div class="bar"><i style="width:${pct(c)}%"></i></div>
+        </a>`).join('') || `<p class="empty">No course called “${esc(query.trim())}” yet. Press the button above to build it.</p>`}
+      <button class="btn alt" id="newc" type="button">+ New course</button>
+    </div>
+    <div class="bk">
+      <button class="btn alt small" id="exp" type="button">Export backup</button>
+      <button class="btn alt small" id="imp" type="button">Import backup</button>
+      <input type="file" id="impf" accept="application/json,.json" hidden>
+    </div>
+    <p class="note" id="bkmsg">Your courses are saved in this browser. Export a backup to keep a copy or move to another device.</p>`;
+  const q$ = $('q');
+  q$.addEventListener('input', e => { query = e.target.value; });
+  $('sform').addEventListener('submit', e => {
+    e.preventDefault(); query = q$.value;
+    const has = state.courses.some(c => c.title.toLowerCase().includes(query.trim().toLowerCase()));
+    if (query.trim() && !has) renderCreate(query.trim()); else renderHome();
+  });
+  $('newc').onclick = () => renderCreate('');
+  $('exp').onclick = () => {
+    const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'quiet-room-backup.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $('imp').onclick = () => $('impf').click();
+  $('impf').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        if (!d || !Array.isArray(d.courses)) throw new Error('bad');
+        d.history = d.history || []; state = d; save(); renderHome();
+        $('bkmsg').textContent = 'Imported ' + d.courses.length + ' courses.';
+      } catch (x) { $('bkmsg').textContent = 'That file is not a Quiet Room backup.'; }
+    };
+    r.readAsText(f);
+  };
+}
+
+function renderCreate(title) {
+  app.innerHTML = `
+    <button class="back" id="bk">← Back</button>
+    <h2 style="margin:10px 0 4px;font-size:1.7rem">New course</h2>
+    <p class="meta">Paste a YouTube playlist link, or list lessons one per line as “Title | YouTube link”.</p>
+    <label class="l" for="ct">Course name</label>
+    <input class="field" id="ct" value="${esc(title)}" placeholder="e.g. Bioinformatics lectures">
+    <label class="l" for="cl">Playlist link or lessons</label>
+    <textarea class="field" id="cl" placeholder="https://www.youtube.com/playlist?list=…&#10;or&#10;Lesson 1 | https://www.youtube.com/watch?v=…"></textarea>
+    <button class="btn" id="mk">Create course →</button>
+    <div class="err" id="cerr"></div>
+    <p class="note">A line with no video link gets a YouTube search link, and you can attach the video later. Playlists must be public or unlisted.</p>`;
+  $('bk').onclick = () => renderHome();
+  $('mk').onclick = async () => {
+    const name = $('ct').value.trim() || 'Untitled course';
+    const lines = $('cl').value.split('\n').map(s => s.trim()).filter(Boolean);
+    const btn = $('mk'), err = $('cerr');
+    err.textContent = '';
+    const finish = c => { state.courses.unshift(c); query = ''; save(); location.hash = c.id; };
+    const list = lines.length ? plId(lines[0].split('|').pop()) : null;
+    if (list) {
+      btn.disabled = true; btn.textContent = 'Reading playlist…';
+      try {
+        const ids = await fetchPlaylist(list);
+        const c = { id: uid(), title: name, current: 0, notes: [], tasks: [], playlist: list, lessons: lessonsFromIds(ids, 0) };
+        finish(c);
+        fillTitles(c, c.lessons);
+      } catch (e) {
+        btn.disabled = false; btn.textContent = 'Create course →';
+        err.textContent = 'Could not read that playlist. Check that it is public or unlisted, or paste the videos one per line.';
+      }
+      return;
+    }
+    const lessons = lines.map((ln, i) => {
+      const parts = ln.split('|').map(s => s.trim());
+      const link = parts.length > 1 ? parts[parts.length - 1] : (/^https?:\/\//i.test(parts[0]) ? parts[0] : '');
+      const t = parts.length > 1 ? parts.slice(0, -1).join(' | ') : (link ? 'Video ' + (i + 1) : parts[0]);
+      const vid = link ? ytId(link) : null;
+      return { id: 'l' + i, title: t, vid, url: vid ? watchUrl(vid) : (link && /^https?:\/\//i.test(link) ? link : yt(name + ' ' + t)), done: false };
+    });
+    const c = { id: uid(), title: name, current: 0, notes: [], tasks: [], lessons };
+    finish(c);
+    fillTitles(c, c.lessons.filter(l => l.vid && /^Video \d+$/.test(l.title)));
+  };
+}
+
+function openCourse(c) {
+  curCourse = c;
+  app.innerHTML = `
+    <button class="back" id="bk">← All courses</button>
+    <h1 style="font-size:clamp(1.9rem,7vw,2.6rem);text-align:left;margin:8px 0 10px">${esc(c.title)}</h1>
+    <div class="meta" id="cmeta"></div>
+    <div class="bar"><i id="cbar"></i></div>
+    <section class="card stage">
+      <div class="vid" id="vidbox" hidden><div id="yt"></div></div>
+      <div id="vfail"></div>
+      <div id="vmsg"></div>
+      <div id="sctl"></div>
+    </section>
+    <div id="cdyn"></div>
+    <div class="danger"><button class="back" id="del">Remove course</button></div>`;
+  $('bk').onclick = () => { location.hash = ''; };
+  $('del').onclick = () => {
+    if (!confirmDel) { confirmDel = true; $('del').textContent = 'Tap again to remove this course'; return; }
+    state.courses = state.courses.filter(x => x !== c); save(); location.hash = '';
+  };
+  refresh(c);
+  syncVideo(c, false);
+  tick = setInterval(onTick, 1000);
+}
+
+function refresh(c) {
+  $('cmeta').textContent = doneCount(c) + ' of ' + c.lessons.length + ' lessons complete · ' + pct(c) + '%';
+  $('cbar').style.width = pct(c) + '%';
+  renderStage(c);
+  renderDyn(c);
+}
+
+function renderStage(c) {
+  const cur = c.lessons[c.current], n = c.lessons.length;
+  if (!cur) { $('sctl').innerHTML = '<p class="empty">This course has no lessons yet.</p>'; $('vmsg').innerHTML = ''; $('vidbox').hidden = true; return; }
+  $('sctl').innerHTML = `
+    <div class="meta" style="margin-top:14px">Now on lesson ${c.current + 1} of ${n}</div>
+    <h2 style="font-size:1.35rem;margin:4px 0 14px">${esc(cur.title)}</h2>
+    <div class="row">
+      <button class="btn" id="done">${cur.done ? 'Mark as not done' : 'Mark complete'}</button>
+      <a class="btn alt" href="${esc(cur.vid ? watchUrl(cur.vid) : cur.url)}" target="_blank" rel="noopener">${cur.vid ? 'Open in YouTube ↗' : 'Search on YouTube ↗'}</a>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn alt small" id="prev" ${c.current === 0 ? 'disabled style="opacity:.4"' : ''}>← Previous</button>
+      <button class="btn alt small" id="next" ${c.current >= n - 1 ? 'disabled style="opacity:.4"' : ''}>Next →</button>
+    </div>
+    ${cur.vid ? `<button class="tbtn" id="chg">${showLink ? 'Cancel' : 'Change video link'}</button>` : ''}`;
+  $('vmsg').innerHTML = (!cur.vid || showLink) ? `
+    <p class="meta" style="margin:14px 0 8px">${cur.vid ? 'Paste a different YouTube link for this lesson.' : 'This lesson has no video yet. Paste its YouTube link to play it here.'}</p>
+    <div class="addrow"><input class="field" id="lk" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube link"><button class="btn small" id="lks" type="button">Save</button></div>
+    <div class="err" id="lkerr"></div>` : '';
+  $('done').onclick = () => {
+    const was = cur.done; cur.done = !cur.done;
+    const adv = cur.done && !was && c.current < n - 1;
+    if (adv) c.current++;
+    save(); refresh(c); if (adv) syncVideo(c, false);
+  };
+  $('prev').onclick = () => { if (c.current > 0) { c.current--; save(); showLink = false; refresh(c); syncVideo(c, false); } };
+  $('next').onclick = () => { if (c.current < n - 1) { c.current++; save(); showLink = false; refresh(c); syncVideo(c, false); } };
+  if ($('chg')) $('chg').onclick = () => { showLink = !showLink; renderStage(c); };
+  if ($('lks')) $('lks').onclick = () => {
+    const id = ytId($('lk').value);
+    if (!id) { $('lkerr').textContent = 'That does not look like a YouTube video link.'; return; }
+    cur.vid = id; cur.url = watchUrl(id); cur.pos = 0; cur.max = 0; cur.dur = 0; showLink = false; save();
+    refresh(c); syncVideo(c, false);
+  };
+}
+
+function renderDyn(c) {
+  const n = c.lessons.length, cur = c.lessons[c.current];
+  const HEADS = { notes: 'Notes', transcript: 'Transcript', todo: 'To-do' };
+  const svg = d => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICONS = {
+    notes: svg('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h7M9 13h5"/>'),
+    transcript: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>'),
+    todo: svg('<rect x="4" y="4" width="5" height="5" rx="1"/><path d="M12 6.5h8M12 16.5h8"/><path d="M4.5 16l2 2 3-3.5"/>')
+  };
+  $('cdyn').innerHTML = `
+    <section class="sect">
+      <div class="eyebrow">Course content</div>
+      <h2 class="big">${n} lessons</h2>
+      <ul class="clist">${c.lessons.map((l, i) => `
+        <li class="crow ${i === c.current ? 'now' : ''}">
+          <button class="num ${l.done ? 'on' : ''}" data-tg="${i}" aria-label="${l.done ? 'Mark lesson ' + (i + 1) + ' as not done' : 'Mark lesson ' + (i + 1) + ' complete'}">${l.done ? '✓' : i + 1}</button>
+          <button class="ctext" data-go="${i}" style="background:none;border:0;text-align:left;padding:0;cursor:pointer;font:inherit">
+            <span class="meta">Lesson ${i + 1}${l.vid ? '' : ' · no video yet'}</span>
+            <span class="ct">${esc(l.title)}</span>
+            <span class="meta" data-view="${i}">${viewTxt(l)}</span>
+          </button>
+        </li>`).join('')}</ul>
+      <details class="addpl"><summary>Add a playlist to this course</summary>
+        <div class="addrow" style="margin:12px 0 0"><input class="field" id="apl" placeholder="https://www.youtube.com/playlist?list=…" aria-label="Playlist link"><button class="btn small" id="aplb" type="button">Add</button></div>
+        <div class="err" id="aplerr"></div>
+      </details>
+    </section>
+    <section class="sect">
+      <div class="eyebrow">Learning tools</div>
+      <div class="tools">
+        <div class="tpane">
+          <h2 class="big">${HEADS[tab]}</h2>
+          ${cur ? `<div class="meta" style="margin:-6px 0 14px">${esc(cur.title)}</div>` : ''}
+          <div id="pane"></div>
+        </div>
+        <div class="rail" role="tablist" aria-label="Learning tools">
+          ${Object.keys(HEADS).map(t => `<button role="tab" data-t="${t}" aria-selected="${tab === t}">${ICONS[t]}<span>${HEADS[t]}</span></button>`).join('')}
+        </div>
+      </div>
+    </section>`;
+  app.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const l = c.lessons[+b.dataset.tg]; l.done = !l.done; save(); refresh(c); });
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    c.current = +b.dataset.go; save(); showLink = false; refresh(c); syncVideo(c, false);
+    const t = $('vidbox').hidden ? $('sctl') : $('vidbox');
+    t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  app.querySelectorAll('.rail button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderDyn(c); });
+  $('aplb').onclick = async () => {
+    const list = plId($('apl').value), err = $('aplerr'), btn = $('aplb');
+    if (!list) { err.textContent = 'That does not look like a YouTube playlist link.'; return; }
+    err.textContent = ''; btn.disabled = true; btn.textContent = '…';
+    try {
+      const have = new Set(c.lessons.map(l => l.vid).filter(Boolean));
+      const ids = (await fetchPlaylist(list)).filter(id => !have.has(id));
+      const added = lessonsFromIds(ids, c.lessons.length);
+      c.lessons.push(...added); c.playlist = list; save(); refresh(c);
+      fillTitles(c, added);
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Add';
+      err.textContent = 'Could not read that playlist. Check that it is public or unlisted.';
+    }
+  };
+  renderPane(c);
+}
+
+function renderPane(c) {
+  const pane = $('pane');
+  const cur = c.lessons[c.current];
+  if (!cur) { pane.innerHTML = '<p class="empty">Add lessons to use these tools.</p>'; return; }
+  if (tab === 'notes') {
+    const mine = c.notes.filter(x => x.lesson === cur.id);
+    const t0 = liveTime();
+    pane.innerHTML = `
+      <div class="card ncard">
+        <div class="trow">
+          <span class="chip tin" id="nt">${fmt(t0)}</span>
+          <span class="meta">Current video time</span>
+        </div>
+        <textarea class="field" id="nx" placeholder="What do you want to remember from this moment?" aria-label="Note"></textarea>
+        <button class="btn acc" id="ns" type="button">+ Save at <span id="nl">${fmt(t0)}</span></button>
+      </div>
+      <div class="sub"><span class="eyebrow" style="color:var(--muted)">This video</span><span class="meta">${mine.length} ${mine.length === 1 ? 'note' : 'notes'}</span></div>
+      ${mine.length ? mine.slice().sort((a, b) => a.sec - b.sec).map(nt => `
+        <div class="nl"><button class="x" data-del="${nt.id}" aria-label="Delete note">×</button>
+          <button class="chip" data-seek="${nt.sec}" aria-label="Jump to ${fmt(nt.sec)}">${fmt(nt.sec)}</button>
+          <div style="margin-top:6px">${esc(nt.text)}</div></div>`).join('')
+        : '<div class="dash">Play the video, pause at an important moment, and save your first timestamped note.</div>'}`;
+    $('ns').onclick = () => {
+      const text = $('nx').value.trim();
+      if (!text) { $('nx').focus(); return; }
+      c.notes.push({ id: Date.now() + '', lesson: cur.id, sec: liveTime(), text });
+      save(); renderPane(c);
+    };
+    pane.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { c.notes = c.notes.filter(x => x.id !== b.dataset.del); save(); renderPane(c); });
+    pane.querySelectorAll('[data-seek]').forEach(b => b.onclick = () => {
+      const s = +b.dataset.seek;
+      if (player && playerReady && cur.vid) {
+        try { player.seekTo(s, true); player.playVideo(); $('vidbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      } else if (cur.vid) window.open(watchUrl(cur.vid) + '&t=' + s + 's', '_blank', 'noopener');
+    });
+  } else if (tab === 'transcript') {
+    pane.innerHTML = `
+      <p class="meta" style="margin-top:0">On YouTube, open the video, tap the description, then Show transcript. Copy it and paste it here. It stays with this lesson.</p>
+      <textarea class="field" id="tr" style="min-height:260px" placeholder="Paste the transcript for this lesson" aria-label="Transcript">${esc(cur.transcript || '')}</textarea>`;
+    $('tr').addEventListener('input', e => { cur.transcript = e.target.value; save(); });
+  } else {
+    pane.innerHTML = `
+      <form class="addrow" id="tf">
+        <input class="field" id="tx" placeholder="Something to practise or review" aria-label="Task">
+        <button class="btn small" type="submit">Add</button>
+      </form>
+      ${c.tasks.length ? `<ul>${c.tasks.map((t, i) => `
+        <li class="lesson ${t.done ? 'done' : ''}"><label><input type="checkbox" data-i="${i}" ${t.done ? 'checked' : ''}><span class="t">${esc(t.text)}</span></label>
+        <button data-rm="${i}" aria-label="Delete task" style="color:var(--muted)">×</button></li>`).join('')}</ul>` : '<p class="empty">No tasks yet. Add exercises or things to look up later.</p>'}`;
+    $('tf').onsubmit = e => {
+      e.preventDefault();
+      const v = $('tx').value.trim();
+      if (v) { c.tasks.push({ text: v, done: false }); save(); renderPane(c); }
+    };
+    pane.querySelectorAll('input[type=checkbox]').forEach(b => b.onchange = () => { c.tasks[+b.dataset.i].done = b.checked; save(); renderPane(c); });
+    pane.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { c.tasks.splice(+b.dataset.rm, 1); save(); renderPane(c); });
+  }
+}
+
+let confirmClear = false;
+function when(t) {
+  const d = new Date(t), n = new Date(), y = new Date(n);
+  y.setDate(n.getDate() - 1);
+  const k = x => x.toDateString();
+  const day = k(d) === k(n) ? 'Today' : k(d) === k(y) ? 'Yesterday' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return day + ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+function renderHistory() {
+  const items = state.history;
+  app.innerHTML = `
+    <h1 class="mini">Quiet Room</h1>${nav('history')}
+    <h2 style="margin-bottom:6px">History</h2>
+    <p class="meta" style="margin:0 0 16px">Courses you opened, newest first.</p>
+    ${items.length ? items.map(h => {
+      const c = find(h.id);
+      return c
+        ? `<a class="course" href="#${c.id}"><b>${esc(c.title)}</b>
+            <div class="meta">${when(h.at)} · ${doneCount(c)} of ${c.lessons.length} lessons</div>
+            <div class="bar"><i style="width:${pct(c)}%"></i></div></a>`
+        : `<div class="course" style="cursor:default;opacity:.65"><b>${esc(h.title)}</b>
+            <div class="meta">${when(h.at)} · course removed</div></div>`;
+    }).join('') : '<p class="empty">Nothing here yet. Courses you open will show up in this list.</p>'}
+    ${items.length ? `<div class="danger"><button class="back" id="clr">${confirmClear ? 'Tap again to clear history' : 'Clear history'}</button></div>` : ''}`;
+  const clr = document.getElementById('clr');
+  if (clr) clr.onclick = () => {
+    if (!confirmClear) { confirmClear = true; clr.textContent = 'Tap again to clear history'; return; }
+    confirmClear = false; state.history = []; save(); renderHistory();
+  };
+}
+
+function renderDiscover() {
+  const tr = TRACKS.find(t => t.id === dtrack);
+  app.innerHTML = `
+    <h1 class="mini">Quiet Room</h1>${nav('discover')}
+    <h2 style="margin-bottom:6px">Discover</h2>
+    <p class="meta" style="margin:0 0 14px">Study plans with a lesson outline. Each lesson links to a YouTube search, so you pick the video you like.</p>
+    <div class="chips" role="tablist">${TRACKS.map(t => `<button role="tab" data-tr="${t.id}" aria-selected="${t.id === dtrack}">${esc(t.name)}</button>`).join('')}</div>
+    <p class="meta" style="margin:0 0 16px">${esc(tr.blurb)}</p>
+    ${tr.items.map(t => {
+      const a = state.courses.find(c => c.tpl === t.id);
+      return `<div class="course" style="cursor:default"><b>${esc(t.title)}</b>
+        <div class="meta">${t.lessons.length} lessons · ${esc(t.lessons.slice(0, 3).join(', '))}…</div>
+        <div class="row" style="margin-top:12px">
+          ${a ? `<a class="btn alt small" href="#${a.id}">Open course</a>` : `<button class="btn small" data-add="${t.id}">Add to my courses</button>`}
+          <a class="btn alt small" href="${esc(yt(t.title + ' ' + t.ctx))}" target="_blank" rel="noopener">Search YouTube ↗</a>
+        </div></div>`;
+    }).join('')}
+    <p class="note">These outlines come from general study knowledge. For the exact exam topics, check the
+      <a class="lnk" href="https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/BT_GATE2027_Syllabus.pdf" target="_blank" rel="noopener">official GATE BT syllabus</a>.
+      For a coding roadmap, see
+      <a class="lnk" href="https://www.biotecnika.org/2026/09/bioinformatics-career-roadmap-after-bsc-biotechnology/" target="_blank" rel="noopener">this bioinformatics guide</a>.</p>`;
+  app.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { dtrack = b.dataset.tr; renderDiscover(); });
+  app.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const t = tr.items.find(x => x.id === b.dataset.add);
+    const c = { id: uid(), tpl: t.id, title: t.title, current: 0, notes: [], tasks: [],
+      lessons: t.lessons.map((n, i) => ({ id: 'l' + i, title: n, url: yt(t.ctx + ' ' + n), done: false })) };
+    state.courses.unshift(c); save();
+    location.hash = c.id;
+  });
+}
+
+
+
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
