@@ -118,6 +118,8 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0}
 .vid{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
 .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vidwrap{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0 8px;margin-top:12px}
+.vidwrap .vid{box-shadow:0 6px 18px rgba(0,0,0,.18)}
 button.chip{border:0;cursor:pointer;font-family:inherit}
 .tbtn{background:none;border:0;color:var(--accent);cursor:pointer;padding:6px 0;font-weight:600;letter-spacing:.04em}
 details.addpl{margin-top:18px;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
@@ -250,7 +252,7 @@ function liveTime() { try { if (player && playerReady) return Math.floor(player.
 
 function syncVideo(c, play) {
   const cur = c.lessons[c.current];
-  $('vidbox').hidden = !cur || !cur.vid;
+  $('vidwrap').hidden = !cur || !cur.vid;
   if (!cur || !cur.vid) { try { if (player && playerReady) player.pauseVideo(); } catch (e) {} return; }
   loadAPI().then(() => {
     if (curCourse !== c) return;
@@ -279,23 +281,47 @@ function syncVideo(c, play) {
 }
 /* Captions: asks YouTube to show its own captions, translated if needed. Best effort. */
 let capFor = null;
+function setCapMsg(t) { const el = $('capmsg'); if (el) el.textContent = t || ''; }
 function applyCaptions() {
   if (!player || !playerReady) return;
   const lang = state.capLang || '';
+  setCapMsg('');
   try {
     if (!lang) { player.unloadModule('captions'); return; }
     player.loadModule('captions');
-    setTimeout(() => {
-      try {
-        const tl = player.getOption('captions', 'tracklist') || [];
-        const same = tl.find(t => t.languageCode === lang);
-        if (same) { player.setOption('captions', 'track', { languageCode: lang }); return; }
-        const base = tl.find(t => t.kind !== 'asr') || tl[0];
-        if (base) player.setOption('captions', 'track', { languageCode: base.languageCode, translationLanguage: { languageCode: lang } });
-        else player.setOption('captions', 'track', { translationLanguage: { languageCode: lang } });
-      } catch (e) {}
-    }, 700);
-  } catch (e) {}
+  } catch (e) { return; }
+  let waits = 0;
+  const attempt = () => {
+    if (!player || !playerReady || (state.capLang || '') !== lang) return;
+    let tl = [];
+    try { tl = player.getOption('captions', 'tracklist') || []; } catch (e) {}
+    if (!tl.length) {
+      if (++waits < 20) return setTimeout(attempt, 600);
+      return setCapMsg('YouTube reports no captions for this video, so there is nothing to translate.');
+    }
+    const same = tl.find(t => t.languageCode === lang);
+    const base = tl.find(t => t.kind !== 'asr') || tl[0];
+    const variants = same ? [{ languageCode: lang }] : [
+      { languageCode: base.languageCode, translationLanguage: { languageCode: lang } },
+      { translationLanguage: { languageCode: lang } },
+      { languageCode: base.languageCode, translationLanguage: lang }
+    ];
+    let i = 0;
+    const next = () => {
+      if (i >= variants.length) return;
+      try { player.setOption('captions', 'track', variants[i++]); } catch (e) {}
+      setTimeout(() => {
+        let t = null;
+        try { t = player.getOption('captions', 'track'); } catch (e) {}
+        if (!t || !Object.keys(t).length) return;
+        const tr = t.translationLanguage;
+        if (t.languageCode === lang || (tr && (tr.languageCode === lang || tr === lang))) return;
+        next();
+      }, 800);
+    };
+    next();
+  };
+  setTimeout(attempt, 800);
 }
 function capOnPlay() {
   const l = curLesson();
@@ -508,8 +534,8 @@ function openCourse(c) {
     <h1 style="font-size:clamp(1.9rem,7vw,2.6rem);text-align:left;margin:8px 0 10px">${esc(c.title)}</h1>
     <div class="meta" id="cmeta"></div>
     <div class="bar"><i id="cbar"></i></div>
+    <div class="vidwrap" id="vidwrap" hidden><div class="vid" id="vidbox"><div id="yt"></div></div></div>
     <section class="card stage">
-      <div class="vid" id="vidbox" hidden><div id="yt"></div></div>
       <div id="vfail"></div>
       <div id="vmsg"></div>
       <div id="sctl"></div>
@@ -535,7 +561,7 @@ function refresh(c) {
 
 function renderStage(c) {
   const cur = c.lessons[c.current], n = c.lessons.length;
-  if (!cur) { $('sctl').innerHTML = '<p class="empty">This course has no lessons yet.</p>'; $('vmsg').innerHTML = ''; $('vidbox').hidden = true; return; }
+  if (!cur) { $('sctl').innerHTML = '<p class="empty">This course has no lessons yet.</p>'; $('vmsg').innerHTML = ''; $('vidwrap').hidden = true; return; }
   $('sctl').innerHTML = `
     <div class="meta" style="margin-top:14px">Now on lesson ${c.current + 1} of ${n}</div>
     <h2 style="font-size:1.35rem;margin:4px 0 14px">${esc(cur.title)}</h2>
@@ -549,7 +575,8 @@ function renderStage(c) {
     </div>
     ${cur.vid ? `<div class="addrow" style="margin:14px 0 0;align-items:center"><label for="cap" class="meta" style="flex:none">Captions</label>
       <select class="field" id="cap" aria-label="Caption language">${CAPS.map(([v, n]) => `<option value="${v}" ${(state.capLang || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div class="meta" style="font-size:.85rem;margin-top:6px">Shows YouTube’s captions, translated into your language. The video needs captions. If none appear, tap ⚙ in the player, then Subtitles.</div>` : ''}
+      <div class="meta" style="font-size:.85rem;margin-top:6px">Uses YouTube’s captions and auto-translate, so the video needs captions. If they are not in your language, tap ⚙ in the player, then Subtitles, then Auto-translate.</div>
+      <div class="err" id="capmsg"></div>` : ''}
     ${cur.vid ? `<button class="tbtn" id="chg">${showLink ? 'Cancel' : 'Change video link'}</button>` : ''}`;
   $('vmsg').innerHTML = (!cur.vid || showLink) ? `
     <p class="meta" style="margin:14px 0 8px">${cur.vid ? 'Paste a different YouTube link for this lesson.' : 'This lesson has no video yet. Paste its YouTube link to play it here.'}</p>
@@ -616,8 +643,6 @@ function renderDyn(c) {
   app.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const l = c.lessons[+b.dataset.tg]; l.done = !l.done; save(); refresh(c); });
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
     c.current = +b.dataset.go; save(); showLink = false; refresh(c); syncVideo(c, false);
-    const t = $('vidbox').hidden ? $('sctl') : $('vidbox');
-    t.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   app.querySelectorAll('.rail button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderDyn(c); });
   $('aplb').onclick = async () => {
@@ -670,7 +695,7 @@ function renderPane(c) {
     pane.querySelectorAll('[data-seek]').forEach(b => b.onclick = () => {
       const s = +b.dataset.seek;
       if (player && playerReady && cur.vid) {
-        try { player.seekTo(s, true); player.playVideo(); $('vidbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+        try { player.seekTo(s, true); player.playVideo(); } catch (e) {}
       } else if (cur.vid) window.open(watchUrl(cur.vid) + '&t=' + s + 's', '_blank', 'noopener');
     });
   } else if (tab === 'transcript') {
