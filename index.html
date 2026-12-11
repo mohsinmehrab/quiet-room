@@ -137,6 +137,7 @@ const watchUrl = id => 'https://www.youtube.com/watch?v=' + id;
 const uid = () => 'c-' + Date.now().toString(36) + Math.floor(Math.random() * 99).toString(36);
 const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const ID = /^[\w-]{11}$/;
+const CAPS = [['', 'Off'], ['en', 'English'], ['ur', 'Urdu'], ['hi', 'Hindi'], ['ar', 'Arabic'], ['bn', 'Bengali'], ['ta', 'Tamil'], ['te', 'Telugu'], ['ml', 'Malayalam'], ['mr', 'Marathi'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['id', 'Indonesian'], ['tr', 'Turkish'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German']];
 
 function ytId(url) {
   try {
@@ -264,7 +265,7 @@ function syncVideo(c, play) {
     if (player) return;
     player = new YT.Player('yt', {
       videoId: cur.vid, width: '100%', height: '100%',
-      playerVars: { rel: 0, playsinline: 1, modestbranding: 1, start },
+      playerVars: Object.assign({ rel: 0, playsinline: 1, modestbranding: 1, start }, state.capLang ? { cc_load_policy: 1, cc_lang_pref: state.capLang, hl: state.capLang } : {}),
       events: {
         onReady: () => {
           playerReady = true;
@@ -276,8 +277,35 @@ function syncVideo(c, play) {
     });
   });
 }
+/* Captions: asks YouTube to show its own captions, translated if needed. Best effort. */
+let capFor = null;
+function applyCaptions() {
+  if (!player || !playerReady) return;
+  const lang = state.capLang || '';
+  try {
+    if (!lang) { player.unloadModule('captions'); return; }
+    player.loadModule('captions');
+    setTimeout(() => {
+      try {
+        const tl = player.getOption('captions', 'tracklist') || [];
+        const same = tl.find(t => t.languageCode === lang);
+        if (same) { player.setOption('captions', 'track', { languageCode: lang }); return; }
+        const base = tl.find(t => t.kind !== 'asr') || tl[0];
+        if (base) player.setOption('captions', 'track', { languageCode: base.languageCode, translationLanguage: { languageCode: lang } });
+        else player.setOption('captions', 'track', { translationLanguage: { languageCode: lang } });
+      } catch (e) {}
+    }, 700);
+  } catch (e) {}
+}
+function capOnPlay() {
+  const l = curLesson();
+  if (!l || capFor === l.vid) return;
+  capFor = l.vid;
+  if (state.capLang) applyCaptions();
+}
 function typing() { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); }
 function onState(e) {
+  if (e.data === 1) capOnPlay();
   const l = curLesson(); if (!l || !curCourse) return;
   if (e.data === 1 || e.data === 5) {
     try {
@@ -519,6 +547,9 @@ function renderStage(c) {
       <button class="btn alt small" id="prev" ${c.current === 0 ? 'disabled style="opacity:.4"' : ''}>← Previous</button>
       <button class="btn alt small" id="next" ${c.current >= n - 1 ? 'disabled style="opacity:.4"' : ''}>Next →</button>
     </div>
+    ${cur.vid ? `<div class="addrow" style="margin:14px 0 0;align-items:center"><label for="cap" class="meta" style="flex:none">Captions</label>
+      <select class="field" id="cap" aria-label="Caption language">${CAPS.map(([v, n]) => `<option value="${v}" ${(state.capLang || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="meta" style="font-size:.85rem;margin-top:6px">Shows YouTube’s captions, translated into your language. The video needs captions. If none appear, tap ⚙ in the player, then Subtitles.</div>` : ''}
     ${cur.vid ? `<button class="tbtn" id="chg">${showLink ? 'Cancel' : 'Change video link'}</button>` : ''}`;
   $('vmsg').innerHTML = (!cur.vid || showLink) ? `
     <p class="meta" style="margin:14px 0 8px">${cur.vid ? 'Paste a different YouTube link for this lesson.' : 'This lesson has no video yet. Paste its YouTube link to play it here.'}</p>
@@ -533,6 +564,7 @@ function renderStage(c) {
   $('prev').onclick = () => { if (c.current > 0) { c.current--; save(); showLink = false; refresh(c); syncVideo(c, false); } };
   $('next').onclick = () => { if (c.current < n - 1) { c.current++; save(); showLink = false; refresh(c); syncVideo(c, false); } };
   if ($('chg')) $('chg').onclick = () => { showLink = !showLink; renderStage(c); };
+  if ($('cap')) $('cap').onchange = () => { state.capLang = $('cap').value; save(); capFor = cur.vid; applyCaptions(); };
   if ($('lks')) $('lks').onclick = () => {
     const id = ytId($('lk').value);
     if (!id) { $('lkerr').textContent = 'That does not look like a YouTube video link.'; return; }
